@@ -1,26 +1,46 @@
 const express = require('express');
 const router = express.Router();
 
-const cropController = require('../controllers/cropController');
-const { updateCrop, deleteCrop, getCropEnums, getCropReviews, addCropReview, updateReview, deleteReview, getCategoryStats } = require('../controllers/cropController');
+// Controller functions ka import
+const { getAllCrops, addCrop, getCropById, updateCrop, deleteCrop, getCropEnums, getCategoryStats, getCropReviews, addCropReview, updateReview, deleteReview } = require('../controllers/cropController');
+
+// Middlewares ka import (Using your final middleware.js names)
 const upload = require('../middlewares/upload');
-const { isLoggedIn, isFarmer, isAuthenticatedUser } = require('../middlewares/middleware');
-router.get('/', cropController.getAllCrops);
-router.post('/add', isLoggedIn, isFarmer, upload.array('images', 4), cropController.addCrop);
+const { isLoggedIn, isFarmer } = require('../middlewares/middleware');
 
-// 🔥 ISKO UPAR LAANA HAI
-router.get('/enums/data', cropController.getCropEnums); 
+// === GENERAL CROP ROUTES ===
+// Saari fasal dekhne ke liye
+router.route('/')
+    .get(getAllCrops);
 
-router.get('/category-stats', getCategoryStats);
+// Nayi fasal add karne ke liye (Sirf Kisan)
+router.route('/add')
+    .post(isLoggedIn, isFarmer, upload.array('images', 4), addCrop);
 
-router.get('/:id/reviews', cropController.getCropReviews);
-router.post('/:id/reviews', isLoggedIn, cropController.addCropReview);
-router.put('/:id/reviews/:reviewId', isAuthenticatedUser, updateReview)
-router.delete('/:id/reviews/:reviewId', isAuthenticatedUser, deleteReview)
+// Dropdown data (Enums) ke liye - Isko /:id se upar rakhna zaroori hai
+router.route('/enums/data')
+    .get(getCropEnums);
 
-// 🔥 ISKO SABSE NEECHE RAKHNA HAI (Single ID routes always at bottom)
-router.get('/:id', cropController.getCropById);
-router.put('/:id', isLoggedIn, isFarmer, upload.array('images', 5), cropController.updateCrop);
-router.delete('/:id', isLoggedIn, isFarmer, cropController.deleteCrop);
+// Category ke stats nikalne ke liye
+router.route('/category-stats')
+    .get(getCategoryStats);
+
+// === REVIEW & RATING ROUTES ===
+// Ek crop ke saare reviews dekhna ya naya review daalna
+router.route('/:id/reviews')
+    .get(getCropReviews)
+    .post(isLoggedIn, addCropReview);
+
+// Kisi specific review ko update ya delete karna
+router.route('/:id/reviews/:reviewId')
+    .put(isLoggedIn, updateReview)
+    .delete(isLoggedIn, deleteReview);
+
+// === SINGLE CROP BY ID (Must be at the bottom) ===
+// Ek specific crop ko dekhna, edit karna ya delete karna
+router.route('/:id')
+    .get(getCropById)
+    .put(isLoggedIn, isFarmer, upload.array('images', 5), updateCrop)
+    .delete(isLoggedIn, isFarmer, deleteCrop);
 
 module.exports = router;

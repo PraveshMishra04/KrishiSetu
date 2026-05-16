@@ -1,21 +1,27 @@
-
 const express = require('express');
 const router = express.Router();
 
 // Import Controller functions
-const { getAllUsers, getAllContacts, updateContactStatus } = require('../controllers/adminController');
+const {
+    getAllUsers,
+    getAllContacts,
+    updateContactStatus
+} = require('../controllers/adminController');
 
 // Import Middlewares
-const { isAuthenticatedUser, isAdmin } = require('../middlewares/middleware');
+const { isLoggedIn, isAdmin } = require('../middlewares/middleware');
 
-// 🔥 Standard router.get use kiya hai (Clean & Simple)
-
+// === ADMIN ROUTES ===
 // Route to get all users
-router.get('/admin/users', isAuthenticatedUser, isAdmin, getAllUsers);
+router.route('/admin/users')
+    .get(isLoggedIn, isAdmin, getAllUsers);
 
 // Route to get all contact messages
-router.get('/admin/contacts', isAuthenticatedUser, isAdmin, getAllContacts);
+router.route('/admin/contacts')
+    .get(isLoggedIn, isAdmin, getAllContacts);
 
-router.put('/admin/contacts/:id/status', isAuthenticatedUser, isAdmin, updateContactStatus);
+// Route to update contact message status
+router.route('/admin/contacts/:id/status')
+    .put(isLoggedIn, isAdmin, updateContactStatus);
 
 module.exports = router;

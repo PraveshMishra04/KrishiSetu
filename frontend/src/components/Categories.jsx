@@ -2,58 +2,63 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
+// 🔥 1. Moved static data OUTSIDE the component
+// Isse React is array ko har re-render par dobara nahi banayega (Memory Optimized)
+const CATEGORY_DATA = [
+  {
+    title: "Grains",
+    icon: "🌾",
+    image: "https://images.unsplash.com/photo-1586201375761-83865001e8ac?q=80&w=600&auto=format&fit=crop",
+  },
+  {
+    title: "Vegetables",
+    icon: "🥕",
+    image: "https://images.unsplash.com/photo-1597362925123-77861d3fbac7?q=80&w=600&auto=format&fit=crop",
+  },
+  {
+    title: "Fruits",
+    icon: "🍎",
+    image: "https://images.unsplash.com/photo-1610832958506-aa56368176cf?q=80&w=600&auto=format&fit=crop",
+  },
+  {
+    title: "Dairy",
+    icon: "🥛",
+    image: "https://images.unsplash.com/photo-1628088062854-d1870b4553da?q=80&w=600&auto=format&fit=crop",
+  },
+  {
+    title: "Pulses",
+    icon: "🫘",
+    image: "https://images.unsplash.com/photo-1585996838426-60de385290ed?q=80&w=600&auto=format&fit=crop",
+  },
+  {
+    title: "Others",
+    icon: "🍯",
+    image: "https://images.unsplash.com/photo-1587049352846-4a222e784d38?q=80&w=600&auto=format&fit=crop",
+  },
+];
+
 function Categories() {
   const navigate = useNavigate();
-  
-  // 🔥 DB se aane wale counts ke liye state
+
   const [counts, setCounts] = useState({});
+  const [isLoading, setIsLoading] = useState(true); // 🔥 2. Added loading state
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
+        // Pro-Tip for future: Replace hardcoded localhost with import.meta.env.VITE_API_URL
         const res = await axios.get("http://localhost:5000/api/crops/category-stats");
         if (res.data.success) {
           setCounts(res.data.stats);
         }
       } catch (err) {
         console.error("Error fetching category stats:", err);
+      } finally {
+        setIsLoading(false); // API complete ho gayi, ab loading hata do
       }
     };
     fetchStats();
   }, []);
-
-  const categoryData = [
-    {
-      title: "Grains",
-      icon: "🌾",
-      image: "https://images.unsplash.com/photo-1586201375761-83865001e8ac?q=80&w=600&auto=format&fit=crop",
-    },
-    {
-      title: "Vegetables",
-      icon: "🥕",
-      image: "https://images.unsplash.com/photo-1597362925123-77861d3fbac7?q=80&w=600&auto=format&fit=crop",
-    },
-    {
-      title: "Fruits",
-      icon: "🍎",
-      image: "https://images.unsplash.com/photo-1610832958506-aa56368176cf?q=80&w=600&auto=format&fit=crop",
-    },
-    {
-      title: "Dairy",
-      icon: "🥛",
-      image: "https://images.unsplash.com/photo-1628088062854-d1870b4553da?q=80&w=600&auto=format&fit=crop",
-    },
-    {
-      title: "Pulses",
-      icon: "🫘",
-      image: "https://images.unsplash.com/photo-1585996838426-60de385290ed?q=80&w=600&auto=format&fit=crop",
-    },
-    {
-      title: "Others",
-      icon: "🍯",
-      image: "https://images.unsplash.com/photo-1587049352846-4a222e784d38?q=80&w=600&auto=format&fit=crop",
-    },
-  ];
 
   return (
     <div className="bg-white py-20 px-6 md:px-20">
@@ -70,8 +75,7 @@ function Categories() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
-        {categoryData.map((cat, index) => {
-          // 🔥 DB se count nikaalo, agar 0 ya null ho toh 0 dikhao
+        {CATEGORY_DATA.map((cat, index) => {
           const itemCount = counts[cat.title] || 0;
 
           return (
@@ -90,10 +94,14 @@ function Categories() {
               <div className="absolute bottom-0 left-0 w-full p-6 text-center text-white flex flex-col items-center">
                 <span className="text-4xl mb-2 drop-shadow-md">{cat.icon}</span>
                 <h3 className="text-2xl font-bold mb-3 tracking-wide">{cat.title}</h3>
-                
-                {/* 🔥 Capsule update: Dynamic numbers from DB */}
-                <span className="bg-yellow-400 text-green-900 text-sm font-bold px-4 py-1 rounded-full shadow-sm">
-                  {itemCount} {itemCount === 1 ? 'Item' : 'Items'} Available
+
+                {/* 🔥 Show "Loading..." instead of 0 flashing while API is running */}
+                <span className="bg-yellow-400 text-green-900 text-sm font-bold px-4 py-1 rounded-full shadow-sm transition-all">
+                  {isLoading ? (
+                    "Loading..."
+                  ) : (
+                    `${itemCount} ${itemCount === 1 ? 'Item' : 'Items'} Available`
+                  )}
                 </span>
               </div>
             </div>

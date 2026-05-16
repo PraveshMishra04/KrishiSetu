@@ -1,26 +1,32 @@
 const express = require('express');
 const router = express.Router();
-const orderController = require('../controllers/orderController');
-const { isLoggedIn, isFarmer } = require('../middlewares/middleware'); 
 
-// --- BUYER ROUTES ---
+// Import Controller functions
+const { placeOrder, getMyOrders, getFarmerStats, getFarmerOrders, updateOrderStatus } = require('../controllers/orderController');
 
-// 🔥 Order place karne ke liye (Ab ye array ko handle karega)
-router.post('/create', isLoggedIn, orderController.placeOrder);
+// Import Middlewares
+const { isLoggedIn, isFarmer } = require('../middlewares/middleware');
 
-// Buyer apne orders dekhne ke liye
-router.get('/my-orders', isLoggedIn, orderController.getMyOrders);
+// === BUYER ROUTES ===
+// Route to place a new order (Handles arrays of items)
+router.route('/create')
+    .post(isLoggedIn, placeOrder);
 
-// --- FARMER ROUTES ---
+// Route for buyers to view their own order history
+router.route('/my-orders')
+    .get(isLoggedIn, getMyOrders);
 
-// Farmer Dashboard Stats
-router.get('/farmer/stats', isLoggedIn, isFarmer, orderController.getFarmerStats);
+// === FARMER ROUTES ===
+// Route to get statistics for the Farmer Dashboard
+router.route('/farmer/stats')
+    .get(isLoggedIn, isFarmer, getFarmerStats);
 
-// Farmer apne paas aaye huye orders dekhne ke liye
-router.get('/farmer-orders', isLoggedIn, isFarmer, orderController.getFarmerOrders);
+// Route for farmers to view orders received for their crops
+router.route('/farmer-orders')
+    .get(isLoggedIn, isFarmer, getFarmerOrders);
 
-// Order ka status update karne ke liye
-router.put('/:id/status', isLoggedIn, orderController.updateOrderStatus);
-router.put('/update-status/:id', isLoggedIn, orderController.updateOrderStatus);
+// === ORDER MANAGEMENT ROUTES ===
+router.route('/update-status/:id')
+    .put(isLoggedIn, updateOrderStatus);
 
 module.exports = router;

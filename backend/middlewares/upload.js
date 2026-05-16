@@ -1,26 +1,26 @@
-const cloudinary = require('cloudinary').v2;
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
-const multer = require('multer');
-require('dotenv').config();
+const cloudinary = require("cloudinary").v2;
+const { CloudinaryStorage } = require("multer-storage-cloudinary");
+const multer = require("multer");
+require("dotenv").config();
 
-// 1. Cloudinary ko apne account ki chaabiyan (keys) dena
+// 1. Configure Cloudinary with account credentials
 cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_KEY,
-    api_secret: process.env.CLOUDINARY_SECRET
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_KEY,
+  api_secret: process.env.CLOUDINARY_SECRET,
 });
 
-// 2. Multer Storage Setup: Ye batayega ki photo kahan aur kis format mein save karni hai
+// 2. Multer Storage Setup: Defines where and in what format the photos will be saved
 const storage = new CloudinaryStorage({
-    cloudinary: cloudinary,
-    params: {
-        folder: 'KrishiSetu_Uploads', // Cloudinary ke andar is naam ka folder ban jayega
-        allowedFormats: ['jpg', 'jpeg', 'png'], // Sirf image formats allow karenge
-        // transformation: [{ width: 500, height: 500, crop: 'limit' }] // Baad me size limit karna ho toh ye use kar sakte hain
-    },
+  cloudinary: cloudinary,
+  params: {
+    folder: "KrishiSetu_Uploads", // A folder with this name will be created inside Cloudinary
+    allowedFormats: ["jpg", "jpeg", "png"], // Only allow image formats
+    // transformation: [{ width: 500, height: 500, crop: 'limit' }] // Optional: Uncomment to limit image size and crop
+  },
 });
 
-// 3. Upload variable ko export karna taaki aage APIs mein use kar sakein
+// 3. Export the upload variable to use it in API routes
 const upload = multer({ storage: storage });
 
 module.exports = upload;

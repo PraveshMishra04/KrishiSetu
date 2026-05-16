@@ -2,12 +2,13 @@ import React, { useEffect } from 'react';
 import { X, CheckCircle, AlertCircle, Info } from 'lucide-react';
 
 const Alert = ({ type = 'success', message, onClose }) => {
-  
-  // 5 second baad alert apne aap band ho jaye (Auto-dismiss)
+
+  // Auto-dismiss the alert after 5 seconds
   useEffect(() => {
     const timer = setTimeout(() => {
-      onClose();
+      if (onClose) onClose();
     }, 5000);
+
     return () => clearTimeout(timer);
   }, [onClose]);
 
@@ -24,12 +25,14 @@ const Alert = ({ type = 'success', message, onClose }) => {
   };
 
   return (
-    <div className={`fixed top-5 right-5 z-[100] flex items-center gap-3 px-6 py-4 rounded-2xl border-2 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-right-10 duration-300 ${styles[type]}`}>
+    <div className={`fixed top-5 right-5 z-[100] flex items-center gap-3 px-6 py-4 rounded-2xl border-2 shadow-xl backdrop-blur-md animate-in fade-in slide-in-from-right-10 duration-300 ${styles[type]}`}>
       {icons[type]}
-      <p className="font-bold text-sm">{message}</p>
-      <button 
+      <p className="font-semibold text-sm">{message}</p>
+
+      <button
         onClick={onClose}
-        className="ml-4 hover:rotate-90 transition-transform duration-200"
+        className="ml-4 text-gray-500 hover:text-gray-900 hover:rotate-90 transition-all duration-200 focus:outline-none"
+        aria-label="Close Alert"
       >
         <X size={18} />
       </button>

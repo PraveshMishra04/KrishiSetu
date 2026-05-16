@@ -1,37 +1,37 @@
-const Contact = require('../models/Contact'); // Apne model ka path sahi rakhna
+const Contact = require("../models/Contact");
+const ExpressError = require("../utils/ExpressError");
+const wrapAsync = require("../utils/wrapAsync");
 
-exports.submitContactForm = async (req, res) => {
-    try {
-        const { name, email, phone, subject, message } = req.body;
+exports.submitContactForm = wrapAsync(async (req, res) => {
+  const { name, email, phone, subject, message } = req.body;
 
-        // Data object prepare kar rahe hain
-        const contactData = {
-            name,
-            email,
-            phone,
-            subject,
-            message
-        };
+  // Validate required fields before proceeding
+  if (!name || !email || !message) {
+    throw new ExpressError(
+      "Name, email, and message are required fields.",
+      400,
+    );
+  }
 
-        // 🔥 Passport.js ka jaadu: Agar user logged in hai, toh req.isAuthenticated() true hoga
-        // Aur hum req.user._id ko form data mein save kar lenge
-        if (req.isAuthenticated && req.isAuthenticated()) {
-            contactData.user = req.user._id;
-        }
+  // Prepare the contact data object
+  const contactData = {
+    name,
+    email,
+    phone,
+    subject,
+    message,
+  };
 
-        // Database mein save karo
-        await Contact.create(contactData);
+  // If the user is authenticated (via Passport.js), attach their user ID to the form data
+  if (req.isAuthenticated && req.isAuthenticated()) {
+    contactData.user = req.user._id;
+  }
 
-        res.status(201).json({
-            success: true,
-            message: "Thank you! Your message has been sent successfully."
-        });
+  // Save the contact submission to the database
+  await Contact.create(contactData);
 
-    } catch (error) {
-        console.error("Contact Form Error:", error);
-        res.status(500).json({ 
-            success: false, 
-            message: "Failed to send message. Please try again later." 
-        });
-    }
-};
+  res.status(201).json({
+    success: true,
+    message: "Thank you! Your message has been sent successfully.",
+  });
+});

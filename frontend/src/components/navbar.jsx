@@ -1,42 +1,49 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sprout, Package, ShoppingBag, User, LogOut, Menu, X, Home, PlusCircle, LayoutDashboard, ShoppingCart } from 'lucide-react';
-import CartModal from './CartModal'; // 🔥 Cart Modal Import Kiya
+import CartModal from './CartModal';
 
 function Navbar() {
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  
-  // 🔥 Cart ke liye states
+
+  // Cart States
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
-  
-  // LocalStorage se user check karo
-  const currentUser = JSON.parse(localStorage.getItem('user'));
-  
-  // Role pehchano
-  const isFarmer = currentUser && currentUser.role === 'Farmer';
-  const isBuyer = currentUser && currentUser.role === 'Buyer';
 
-  // 🔥 Cart Count Update Karne Ka Logic
+  // User Authentication & Role
+  const currentUser = JSON.parse(localStorage.getItem('user'));
+  const isFarmer = currentUser?.role === 'Farmer';
+  const isBuyer = currentUser?.role === 'Buyer';
+
+  // 🔥 1. Dynamic Links Array (DRY Principle)
+  // User ke role ke hisaab se links automatically set ho jayenge
+  const navLinks = [
+    { path: "/", label: "Home", icon: Home, show: true },
+    { path: "/products", label: "Products", icon: Package, show: true },
+    { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard, show: isFarmer },
+    { path: "/add-product", label: "Add Crop", icon: PlusCircle, show: isFarmer },
+    { path: "/farmer-orders", label: "Orders", icon: ShoppingBag, show: isFarmer },
+    { path: "/my-orders", label: "My Orders", icon: ShoppingBag, show: isBuyer },
+  ].filter(link => link.show); // Sirf wahi links rahenge jinki 'show' property true hai
+
+  // Cart Count Logic
   const updateCount = () => {
     const cart = JSON.parse(localStorage.getItem('cart')) || [];
     setCartCount(cart.length);
   };
 
   useEffect(() => {
-    // Shuru mein count load karo
     updateCount();
-    // Jab bhi products page se add ho, ye event count update karega
     window.addEventListener('cartUpdated', updateCount);
     return () => window.removeEventListener('cartUpdated', updateCount);
   }, []);
 
   // Logout Function
   const handleLogout = () => {
-    if(window.confirm("Kya aap sach mein logout karna chahte hain?")) {
+    if (window.confirm("Kya aap sach mein logout karna chahte hain?")) {
       localStorage.removeItem('user');
-      setIsMobileMenuOpen(false); 
+      setIsMobileMenuOpen(false);
       navigate('/login');
     }
   };
@@ -48,7 +55,7 @@ function Navbar() {
       <nav className="bg-white shadow-sm border-b border-gray-100 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center">
-            
+
             {/* 1. Left Side: Logo Section */}
             <Link to="/" onClick={closeMenu} className="flex items-center gap-2 transition-transform hover:scale-105">
               <div className="bg-green-600 p-2 rounded-xl shadow-md shadow-green-200">
@@ -59,44 +66,19 @@ function Navbar() {
 
             {/* 2. Middle: Desktop Menu */}
             <div className="hidden md:flex items-center space-x-8">
-              <Link to="/" className="text-gray-600 hover:text-green-600 font-semibold flex items-center gap-1 transition">
-                <Home size={18} /> Home
-              </Link>
-              <Link to="/products" className="text-gray-600 hover:text-green-600 font-semibold flex items-center gap-1 transition">
-                <Package size={18} /> Products
-              </Link>
-
-              {/* 🔴 Sirf Farmer ke liye Links */}
-              {isFarmer && (
-                <>
-                  <Link to="/dashboard" className="text-gray-600 hover:text-green-600 font-semibold flex items-center gap-1 transition">
-                    <LayoutDashboard size={18} /> Dashboard
-                  </Link>
-                  <Link to="/add-product" className="text-gray-600 hover:text-green-600 font-semibold flex items-center gap-1 transition">
-                    <PlusCircle size={18} /> Add Crop
-                  </Link>
-                  <Link to="/farmer-orders" className="text-gray-600 hover:text-green-600 font-semibold flex items-center gap-1 transition">
-                    <ShoppingBag size={18} /> Orders
-                  </Link>
-                </>
-              )}
-
-              {/* 🔵 Sirf Buyer ke liye Links */}
-              {isBuyer && (
-                <>
-                  <Link to="/my-orders" className="text-gray-600 hover:text-green-600 font-semibold flex items-center gap-1 transition">
-                    <ShoppingBag size={18} /> My Orders
-                  </Link>
-                </>
-              )}
+              {navLinks.map(({ path, label, icon: Icon }) => (
+                <Link key={path} to={path} className="text-gray-600 hover:text-green-600 font-semibold flex items-center gap-1 transition">
+                  <Icon size={18} /> {label}
+                </Link>
+              ))}
             </div>
 
             {/* 3. Right Side: Desktop Profile/Login & Cart */}
             <div className="hidden md:flex items-center space-x-6">
-              
-              {/* 🔥 Cart Icon (Sirf non-farmers ke liye) */}
+
+              {/* Cart Icon (Not for farmers) */}
               {!isFarmer && (
-                <button 
+                <button
                   onClick={() => setIsCartOpen(true)}
                   className="relative p-2 text-gray-600 hover:text-green-600 transition"
                 >
@@ -114,9 +96,9 @@ function Navbar() {
                 <div className="flex items-center gap-4">
                   <span className="text-sm font-bold text-gray-700 bg-green-50 border border-green-100 px-4 py-2 rounded-full flex items-center gap-2">
                     <User size={16} className="text-green-600" />
-                    {currentUser.name.split(' ')[0]} 
+                    {currentUser.name.split(' ')[0]}
                   </span>
-                  <button 
+                  <button
                     onClick={handleLogout}
                     className="text-red-500 hover:text-red-600 hover:bg-red-50 px-3 py-2 rounded-xl font-semibold flex items-center gap-1 transition"
                   >
@@ -133,12 +115,10 @@ function Navbar() {
               )}
             </div>
 
-            {/* 🔥 Mobile Right Section (Cart + Hamburger) */}
+            {/* 4. Mobile Right Section (Cart + Hamburger) */}
             <div className="md:hidden flex items-center gap-2">
-              
-              {/* Mobile Cart Icon */}
               {!isFarmer && (
-                <button 
+                <button
                   onClick={() => setIsCartOpen(true)}
                   className="relative p-2 text-gray-600 hover:text-green-600 focus:outline-none bg-gray-50 rounded-lg"
                 >
@@ -151,8 +131,8 @@ function Navbar() {
                 </button>
               )}
 
-              <button 
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} 
+              <button
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 className="text-gray-600 hover:text-green-600 p-2 focus:outline-none bg-gray-50 rounded-lg"
               >
                 {isMobileMenuOpen ? <X size={26} /> : <Menu size={26} />}
@@ -164,32 +144,13 @@ function Navbar() {
         {/* 📱 Mobile Menu Dropdown */}
         {isMobileMenuOpen && (
           <div className="md:hidden bg-white border-t border-gray-100 p-4 space-y-2 shadow-2xl absolute w-full left-0 top-full max-h-[calc(100vh-4rem)] overflow-y-auto rounded-b-3xl">
-            <Link to="/" onClick={closeMenu} className="flex items-center gap-2 text-gray-600 hover:text-green-600 font-semibold p-3 rounded-xl hover:bg-green-50 transition">
-              <Home size={18} /> Home
-            </Link>
-            <Link to="/products" onClick={closeMenu} className="flex items-center gap-2 text-gray-600 hover:text-green-600 font-semibold p-3 rounded-xl hover:bg-green-50 transition">
-              <Package size={18} /> Products
-            </Link>
-            
-            {isFarmer && (
-              <>
-                <Link to="/dashboard" onClick={closeMenu} className="flex items-center gap-2 text-gray-600 hover:text-green-600 font-semibold p-3 rounded-xl hover:bg-green-50 transition">
-                  <LayoutDashboard size={18} /> Dashboard
-                </Link>
-                <Link to="/add-product" onClick={closeMenu} className="flex items-center gap-2 text-gray-600 hover:text-green-600 font-semibold p-3 rounded-xl hover:bg-green-50 transition">
-                  <PlusCircle size={18} /> Add Crop
-                </Link>
-                <Link to="/farmer-orders" onClick={closeMenu} className="flex items-center gap-2 text-gray-600 hover:text-green-600 font-semibold p-3 rounded-xl hover:bg-green-50 transition">
-                  <ShoppingBag size={18} /> Orders Received
-                </Link>
-              </>
-            )}
 
-            {isBuyer && (
-              <Link to="/my-orders" onClick={closeMenu} className="flex items-center gap-2 text-gray-600 hover:text-green-600 font-semibold p-3 rounded-xl hover:bg-green-50 transition">
-                <ShoppingBag size={18} /> My Orders
+            {/* 🔥 Mapped Mobile Links */}
+            {navLinks.map(({ path, label, icon: Icon }) => (
+              <Link key={path} to={path} onClick={closeMenu} className="flex items-center gap-2 text-gray-600 hover:text-green-600 font-semibold p-3 rounded-xl hover:bg-green-50 transition">
+                <Icon size={18} /> {label}
               </Link>
-            )}
+            ))}
 
             <div className="border-t border-gray-100 pt-4 mt-2">
               {currentUser ? (
@@ -218,7 +179,7 @@ function Navbar() {
         )}
       </nav>
 
-      {/* 🔥 Render Cart Modal here */}
+      {/* Cart Modal Render */}
       <CartModal isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
     </>
   );

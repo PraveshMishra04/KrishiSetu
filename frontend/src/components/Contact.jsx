@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import axios from "axios";
-import { Mail, Phone, MapPin, Send, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Mail, Phone, MapPin, Send } from "lucide-react";
+import Alert from "./Alert"; // 🔥 Apna custom Alert component import kiya
 
 function Contact() {
   const currentUser = JSON.parse(localStorage.getItem("user"));
@@ -26,19 +27,20 @@ function Contact() {
     setStatus({ type: "", message: "" });
 
     try {
-      // Sending data to backend
       const payload = {
         ...formData,
-        user: currentUser ? currentUser._id : null, // Send user ID if logged in
+        user: currentUser ? currentUser._id : null,
       };
 
-      await axios.post("http://localhost:5000/api/contact", payload);
-      
+      // 🔥 Best Practice: Use environment variable, fallback to localhost
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      await axios.post(`${API_URL}/api/contact`, payload);
+
       setStatus({
         type: "success",
         message: "Thank you! Your message has been sent successfully. We will get back to you soon.",
       });
-      
+
       // Reset form (keep name/email if logged in)
       setFormData({
         name: currentUser ? currentUser.name : "",
@@ -57,10 +59,23 @@ function Contact() {
     }
   };
 
+  // Helper function to clear the alert
+  const closeAlert = () => setStatus({ type: "", message: "" });
+
   return (
     <div className="bg-gray-50 py-20 px-6 md:px-20" id="contact">
+
+      {/* 🔥 Apna Dismissible Toast Alert (Fixed Top Right) */}
+      {status.message && (
+        <Alert
+          type={status.type}
+          message={status.message}
+          onClose={closeAlert}
+        />
+      )}
+
       <div className="max-w-6xl mx-auto">
-        
+
         {/* Header Section */}
         <div className="text-center mb-16">
           <span className="bg-yellow-400 text-green-900 text-xs font-bold px-4 py-1 rounded-full uppercase tracking-widest">
@@ -75,12 +90,11 @@ function Contact() {
         </div>
 
         <div className="flex flex-col lg:flex-row bg-white rounded-[2rem] shadow-xl overflow-hidden border border-gray-100">
-          
+
           {/* Left Side - Contact Info */}
           <div className="lg:w-2/5 bg-green-900 text-white p-10 flex flex-col justify-between relative overflow-hidden">
-            {/* Background design element */}
             <div className="absolute top-0 right-0 w-64 h-64 bg-green-800 rounded-full blur-3xl -mr-20 -mt-20 opacity-50"></div>
-            
+
             <div className="relative z-10">
               <h3 className="text-3xl font-bold mb-2">Contact Information</h3>
               <p className="text-green-100 mb-12">
@@ -127,12 +141,8 @@ function Contact() {
 
           {/* Right Side - Form */}
           <div className="lg:w-3/5 p-10 lg:p-12">
-            {status.message && (
-              <div className={`p-4 mb-6 rounded-xl flex items-start gap-3 ${status.type === 'success' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'}`}>
-                {status.type === 'success' ? <CheckCircle2 className="mt-0.5 shrink-0 text-green-600" size={20} /> : <AlertCircle className="mt-0.5 shrink-0 text-red-600" size={20} />}
-                <p className="font-medium text-sm">{status.message}</p>
-              </div>
-            )}
+
+            {/* 🔥 Purana static div alert maine yahan se hata diya hai */}
 
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

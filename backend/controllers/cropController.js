@@ -1,383 +1,345 @@
 const Crop = require("../models/Crop");
+const ExpressError = require("../utils/ExpressError");
+const wrapAsync = require("../utils/wrapAsync");
 
-// Fasal (Crop) add karne ka logic
-exports.addCrop = async (req, res) => {
-  try {
-    const {
-      title,
-      description,
-      category,
-      price,
-      unit,
-      stockAvailable,
-    } = req.body;
+// === ADD NEW CROP ===
+exports.addCrop = wrapAsync(async (req, res) => {
+  const { title, description, category, price, unit, stockAvailable } =
+    req.body;
 
-    // Passport.js session se directly logged-in kisan ki ID nikalna
-    const farmerId = req.user._id;
+  // Extract logged-in farmer's ID from Passport.js session
+  const farmerId = req.user._id;
 
-    // Agar multiple images aayi hain, toh un sabke URL nikalna
-    let imageUrls = [];
-    if (req.files && req.files.length > 0) {
-      imageUrls = req.files.map((file) => file.path);
-    }
-
-    // Naya Crop object banana
-    const newCrop = new Crop({
-      farmer: farmerId,
-      title,
-      description,
-      category,
-      price,
-      unit,
-      stockAvailable,
-      images: imageUrls, // Array of links
-    });
-
-    const savedCrop = await newCrop.save();
-
-    res.status(201).json({
-      success: true,
-      message: "Crop listed successfully on KrishiSetu!",
-      crop: savedCrop,
-    });
-  } catch (error) {
-    console.error("Error adding crop:", error);
-    res
-      .status(500)
-      .json({ success: false, message: "Server Error while adding crop." });
+  // If multiple images are uploaded, extract all their URLs
+  let imageUrls = [];
+  if (req.files && req.files.length > 0) {
+    imageUrls = req.files.map((file) => file.path);
   }
-};
 
-// Saari fasal dikhane ka logic (with Filters)
-exports.getAllCrops = async (req, res) => {
-  try {
-    const { category, minPrice, maxPrice, search } = req.query;
-    let query = {};
+  // Create new Crop object
+  const newCrop = new Crop({
+    farmer: farmerId,
+    title,
+    description,
+    category,
+    price,
+    unit,
+    stockAvailable,
+    images: imageUrls,
+  });
 
-    // 1. Category Filter (Grains, Vegetables, etc.)
-    if (category) {
-      query.category = category;
-    }
+  const savedCrop = await newCrop.save();
 
-    // 2. Price Range Filter
-    if (minPrice || maxPrice) {
-      query.price = { $gte: minPrice || 0, $lte: maxPrice || 999999 };
-    }
+  res.status(201).json({
+    success: true,
+    message: "Crop listed successfully on KrishiSetu!",
+    crop: savedCrop,
+  });
+});
 
-    // 3. Search by Name (Gehun, Aloo, etc.)
-    if (search) {
-      query.title = { $regex: search, $options: "i" }; // 'i' matlab case-insensitive
-    }
+// === GET ALL CROPS (WITH FILTERS) ===
+exports.getAllCrops = wrapAsync(async (req, res) => {
+  const { category, minPrice, maxPrice, search } = req.query;
+  let query = {};
 
-    // Fasal nikalna aur saath mein Kisan ki details (naam aur location) bhi nikalna
-    const crops = await Crop.find(query).populate(
-      "farmer",
-      "name location address phone",
+  // 1. Category Filter (Grains, Vegetables, etc.)
+  if (category) {
+    query.category = category;
+  }
+
+  // 2. Price Range Filter
+  if (minPrice || maxPrice) {
+    query.price = { $gte: minPrice || 0, $lte: maxPrice || 999999 };
+  }
+
+  // 3. Search by Name (Wheat, Potato, etc.)
+  if (search) {
+    query.title = { $regex: search, $options: "i" }; // 'i' makes it case-insensitive
+  }
+
+  // Fetch crops along with Farmer's details (name, location, phone)
+  const crops = await Crop.find(query).populate(
+    "farmer",
+    "name location address phone",
+  );
+
+  res.status(200).json({
+    success: true,
+    count: crops.length,
+    crops: crops,
+  });
+});
+
+// === GET SINGLE CROP BY ID ===
+exports.getCropById = wrapAsync(async (req, res) => {
+  // Find crop by ID and populate farmer details
+  const crop = await Crop.findById(req.params.id).populate(
+    "farmer",
+    "name phone address",
+  );
+
+  if (!crop) {
+    throw new ExpressError("Crop not found.", 404);
+  }
+
+  res.status(200).json({ success: true, crop });
+});
+
+// === UPDATE CROP (EDIT) ===
+exports.updateCrop = wrapAsync(async (req, res) => {
+  let crop = await Crop.findById(req.params.id);
+
+  if (!crop) {
+    throw new ExpressError("Crop not found.", 404);
+  }
+
+  // Security check: Only the original owner can edit the crop
+  if (crop.farmer.toString() !== req.user._id.toString()) {
+    throw new ExpressError(
+      "You do not have permission to edit this crop.",
+      403,
     );
-
-    res.status(200).json({
-      success: true,
-      count: crops.length,
-      crops: crops,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Fasal load karne mein dikkat aa rahi hai.",
-    });
   }
-};
 
-// 🔥 NAYA FUNCTION: Single fasal (Crop) ki detail nikalne ke liye
-exports.getCropById = async (req, res) => {
-  try {
-    // ID ke basis par fasal dhoondhna aur kisan ki details jodna
-    const crop = await Crop.findById(req.params.id).populate(
-      "farmer",
-      "name phone address",
+  // 1. Set text data received from req.body
+  const updateData = {
+    title: req.body.title,
+    description: req.body.description,
+    price: req.body.price,
+    category: req.body.category,
+    unit: req.body.unit,
+    stockAvailable: req.body.stockAvailable,
+  };
+
+  // 2. If the user has uploaded new images (available in req.files array)
+  if (req.files && req.files.length > 0) {
+    // Extract the new URLs provided by Multer/Cloudinary
+    const imageArray = req.files.map((file) => file.path);
+    updateData.images = imageArray; // Replace old images with new ones
+  }
+
+  // 3. Finally, update the database
+  crop = await Crop.findByIdAndUpdate(req.params.id, updateData, {
+    new: true,
+    runValidators: true,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Crop updated successfully!",
+    crop,
+  });
+});
+
+// === DELETE CROP ===
+exports.deleteCrop = wrapAsync(async (req, res) => {
+  const crop = await Crop.findById(req.params.id);
+
+  if (!crop) {
+    throw new ExpressError("Crop not found.", 404);
+  }
+
+  // Security check: Only the original owner can delete the crop
+  if (crop.farmer.toString() !== req.user._id.toString()) {
+    throw new ExpressError(
+      "You do not have permission to delete this crop.",
+      403,
     );
-
-    if (!crop) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Fasal nahi mili" });
-    }
-
-    res.status(200).json({ success: true, crop });
-  } catch (error) {
-    console.error("Single crop fetch error:", error);
-    res.status(500).json({ success: false, message: "Server Error" });
   }
-};
 
-// 🔥 FASAL UPDATE KARNA (EDIT)
-// 🔥 FASAL UPDATE KARNA (EDIT)
-exports.updateCrop = async (req, res) => {
-  try {
-    let crop = await Crop.findById(req.params.id);
-    if (!crop) return res.status(404).json({ success: false, message: "Fasal nahi mili." });
+  await crop.deleteOne();
 
-    // Security check
-    if (crop.farmer.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ success: false, message: "Aap is fasal ko edit nahi kar sakte." });
-    }
+  res.status(200).json({
+    success: true,
+    message: "Crop deleted successfully.",
+  });
+});
 
-    // 1. Text data ko set karo jo req.body mein aaya hai
-    const updateData = {
-      title: req.body.title,
-      description: req.body.description,
-      price: req.body.price,
-      category: req.body.category,
-      unit: req.body.unit,
-      stockAvailable: req.body.stockAvailable
-    };
-
-    // 2. Agar user ne nayi images upload ki hain (req.files array mein aayengi)
-    if (req.files && req.files.length > 0) {
-      // Multer/Cloudinary jo naye URLs dega, unko nikal lo
-      const imageArray = req.files.map((file) => file.path);
-      updateData.images = imageArray; // Purani images hata kar nayi daal do
-    }
-
-    // 3. Database mein finally update maro
-    crop = await Crop.findByIdAndUpdate(req.params.id, updateData, {
-      new: true,
-      runValidators: true,
-    });
-
-    res.status(200).json({ success: true, message: "Fasal ekdum mast update ho gayi!", crop });
-  } catch (error) {
-    console.error("Update Error:", error);
-    res.status(500).json({ success: false, message: "Update karne mein dikkat aayi." });
-  }
-};
-
-// 🔥 FASAL DELETE KARNA
-exports.deleteCrop = async (req, res) => {
-  try {
-    const crop = await Crop.findById(req.params.id);
-    if (!crop)
-      return res
-        .status(404)
-        .json({ success: false, message: "Fasal nahi mili." });
-
-    // Security: Sirf fasal ka asli owner hi delete kar sakta hai
-    if (crop.farmer.toString() !== req.user._id.toString()) {
-      return res
-        .status(403)
-        .json({
-          success: false,
-          message: "Aap is fasal ko delete nahi kar sakte.",
-        });
-    }
-
-    await crop.deleteOne();
-
-    res
-      .status(200)
-      .json({ success: true, message: "Fasal successfully delete ho gayi." });
-  } catch (error) {
-    res
-      .status(500)
-      .json({ success: false, message: "Delete karne mein dikkat aayi." });
-  }
-};
-
-// 🔥 Database se Categories aur Units nikalna
+// === GET SCHEMA ENUMS (CATEGORIES & UNITS) ===
 exports.getCropEnums = (req, res) => {
-  try {
-    const categories = Crop.schema.path('category').enumValues;
-    const units = Crop.schema.path('unit').enumValues;
-    
-    res.status(200).json({ success: true, categories, units });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Enums load nahi huye" });
+  // Schema paths are synchronous, so no wrapAsync needed here
+  const categories = Crop.schema.path("category").enumValues;
+  const units = Crop.schema.path("unit").enumValues;
+
+  res.status(200).json({ success: true, categories, units });
+};
+
+// === FETCH CROP REVIEWS ===
+exports.getCropReviews = wrapAsync(async (req, res) => {
+  const crop = await Crop.findById(req.params.id);
+
+  if (!crop) {
+    throw new ExpressError("Crop not found.", 404);
   }
-};
 
-exports.getCropReviews = async (req, res) => {
-  try {
-    const crop = await Crop.findById(req.params.id);
-    if (!crop) return res.status(404).json({ message: "Crop nahi mili" });
-
-    // 🔥 Pehle normal array mein convert karo, phir safely sort karo
-    let allReviews = [];
-    if (crop.reviews && crop.reviews.length > 0) {
-      allReviews = [...crop.reviews];
-      allReviews.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    }
-
-    res.status(200).json({
-      success: true,
-      reviews: allReviews,
-      avgRating: crop.avgRating,
-      numReviews: crop.numReviews
-    });
-  } catch (error) {
-    console.error("Fetch Review Error:", error);
-    res.status(500).json({ message: "Reviews load nahi huye" });
+  // First convert to a normal array, then safely sort by date descending
+  let allReviews = [];
+  if (crop.reviews && crop.reviews.length > 0) {
+    allReviews = [...crop.reviews];
+    allReviews.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   }
-};
 
+  res.status(200).json({
+    success: true,
+    reviews: allReviews,
+    avgRating: crop.avgRating,
+    numReviews: crop.numReviews,
+  });
+});
 
-exports.addCropReview = async (req, res) => {
-  try {
-    const { rating, comment } = req.body;
-    const crop = await Crop.findById(req.params.id);
+// === ADD A CROP REVIEW ===
+// 
+// ==========================================
+exports.addCropReview = wrapAsync(async (req, res) => {
+  const { rating, comment } = req.body;
+  const crop = await Crop.findById(req.params.id);
 
-    if (!crop) return res.status(404).json({ message: "Crop nahi mili" });
-
-    if (!crop.reviews) {
-      crop.reviews = [];
-    }
-
-    const userId = req.user?._id || req.user?.id; 
-    const userName = req.user?.name || "Verified Buyer";
-
-    if (!userId) {
-      return res.status(401).json({ message: "Aap login nahi hain." });
-    }
-
-    const review = {
-      buyer: userId,
-      name: userName,
-      rating: Number(rating),
-      comment: String(comment)
-    };
-
-    // 🔥 SIRF EK BAAR PUSH KARNA HAI
-    crop.reviews.push(review);
-    
-    // Average aur Count update karo
-    crop.numReviews = crop.reviews.length;
-    crop.avgRating = crop.reviews.reduce((acc, item) => item.rating + acc, 0) / crop.reviews.length;
-
-    crop.markModified('reviews');
-    await crop.save();
-
-    res.status(201).json({ success: true, message: "Review successfully add ho gaya! ⭐" });
-  } catch (error) {
-    console.error("🔥 REVIEW ADD ERROR:", error);
-    res.status(500).json({ message: "Review add karne mein dikkat aayi." });
+  if (!crop) {
+    throw new ExpressError("Crop not found.", 404);
   }
-};
 
+  if (!crop.reviews) {
+    crop.reviews = [];
+  }
+
+  const userId = req.user?._id || req.user?.id;
+  const userName = req.user?.name || "Verified Buyer";
+
+  if (!userId) {
+    throw new ExpressError("You are not logged in.", 401);
+  }
+
+  const review = {
+    buyer: userId,
+    name: userName,
+    rating: Number(rating),
+    comment: String(comment),
+  };
+
+  // Push the review to the array
+  crop.reviews.push(review);
+
+  // Update Average Rating and Review Count
+  crop.numReviews = crop.reviews.length;
+  crop.avgRating =
+    crop.reviews.reduce((acc, item) => item.rating + acc, 0) /
+    crop.reviews.length;
+
+  crop.markModified("reviews");
+  await crop.save();
+
+  res.status(201).json({
+    success: true,
+    message: "Review added successfully! ⭐",
+  });
+});
+
+// === EDIT/UPDATE A REVIEW ===
+// 
 // ==========================================
-// 📝 EDIT/UPDATE A REVIEW
-// ==========================================
-exports.updateReview = async (req, res) => {
-    try {
-        const { rating, comment } = req.body;
-        const cropId = req.params.id;
-        const reviewId = req.params.reviewId;
+exports.updateReview = wrapAsync(async (req, res) => {
+  const { rating, comment } = req.body;
+  const cropId = req.params.id;
+  const reviewId = req.params.reviewId;
 
-        // 1. Fasal dhoondo
-        const crop = await Crop.findById(cropId);
-        if (!crop) {
-            return res.status(404).json({ message: "Crop not found!" });
-        }
+  // 1. Find the crop
+  const crop = await Crop.findById(cropId);
+  if (!crop) {
+    throw new ExpressError("Crop not found!", 404);
+  }
 
-        // 2. Wo specific review dhoondo
-        const review = crop.reviews.id(reviewId);
-        if (!review) {
-            return res.status(404).json({ message: "Review not found!" });
-        }
+  // 2. Find the specific review
+  const review = crop.reviews.id(reviewId);
+  if (!review) {
+    throw new ExpressError("Review not found!", 404);
+  }
 
-        // 3. Security Check: Kya ye wahi user hai jisne review diya tha?
-        if (review.buyer.toString() !== req.user._id.toString()) {
-            return res.status(403).json({ message: "You can only edit your own reviews!" });
-        }
+  // 3. Security Check: Is this the same user who posted the review?
+  if (review.buyer.toString() !== req.user._id.toString()) {
+    throw new ExpressError("You can only edit your own reviews!", 403);
+  }
 
-        // 4. Update the values
-        review.rating = Number(rating);
-        review.comment = comment;
+  // 4. Update the values
+  review.rating = Number(rating);
+  review.comment = comment;
 
-        // 5. Nayi Average Rating Calculate karo
-        crop.avgRating = crop.reviews.reduce((acc, item) => item.rating + acc, 0) / crop.reviews.length;
+  // 5. Calculate the new Average Rating
+  crop.avgRating =
+    crop.reviews.reduce((acc, item) => item.rating + acc, 0) /
+    crop.reviews.length;
 
-        await crop.save({ validateBeforeSave: false });
+  await crop.save({ validateBeforeSave: false });
 
-        res.status(200).json({
-            success: true,
-            message: "Review updated successfully",
-            review
-        });
+  res.status(200).json({
+    success: true,
+    message: "Review updated successfully.",
+    review,
+  });
+});
 
-    } catch (error) {
-        console.error("Update Review Error:", error);
-        res.status(500).json({ message: "Internal Server Error" });
-    }
-};
+// === DELETE A REVIEW ===
+exports.deleteReview = wrapAsync(async (req, res) => {
+  const cropId = req.params.id;
+  const reviewId = req.params.reviewId;
 
-// ==========================================
-// 🗑️ DELETE A REVIEW
-// ==========================================
-exports.deleteReview = async (req, res) => {
-    try {
-        const cropId = req.params.id;
-        const reviewId = req.params.reviewId;
+  const crop = await Crop.findById(cropId);
+  if (!crop) {
+    throw new ExpressError("Crop not found!", 404);
+  }
 
-        const crop = await Crop.findById(cropId);
-        if (!crop) {
-            return res.status(404).json({ message: "Crop not found!" });
-        }
+  const review = crop.reviews.id(reviewId);
+  if (!review) {
+    throw new ExpressError("Review not found!", 404);
+  }
 
-        const review = crop.reviews.id(reviewId);
-        if (!review) {
-            return res.status(404).json({ message: "Review not found!" });
-        }
+  // Security Check
+  if (review.buyer.toString() !== req.user._id.toString()) {
+    throw new ExpressError("You can only delete your own reviews!", 403);
+  }
 
-        // Security Check
-        if (review.buyer.toString() !== req.user._id.toString()) {
-            return res.status(403).json({ message: "You can only delete your own reviews!" });
-        }
+  // Mongoose pull() method directly removes the item from the array
+  crop.reviews.pull(reviewId);
 
-        // Mongoose ka pull() method directly array se item hata deta hai
-        crop.reviews.pull(reviewId);
-        
-        // Total count update karo
-        crop.numReviews = crop.reviews.length;
+  // Update the total count
+  crop.numReviews = crop.reviews.length;
 
-        // Agar saare review delete ho gaye toh rating 0 kar do, warna wapas calculate karo
-        if (crop.numReviews === 0) {
-            crop.avgRating = 0;
-        } else {
-            crop.avgRating = crop.reviews.reduce((acc, item) => item.rating + acc, 0) / crop.reviews.length;
-        }
+  // If all reviews are deleted, set rating to 0, otherwise recalculate
+  if (crop.numReviews === 0) {
+    crop.avgRating = 0;
+  } else {
+    crop.avgRating =
+      crop.reviews.reduce((acc, item) => item.rating + acc, 0) /
+      crop.reviews.length;
+  }
 
-        await crop.save({ validateBeforeSave: false });
+  await crop.save({ validateBeforeSave: false });
 
-        res.status(200).json({
-            success: true,
-            message: "Review deleted successfully"
-        });
+  res.status(200).json({
+    success: true,
+    message: "Review deleted successfully.",
+  });
+});
 
-    } catch (error) {
-        console.error("Delete Review Error:", error);
-        res.status(500).json({ message: "Internal Server Error" });
-    }
-};
+// === GET CATEGORY STATISTICS ===
+exports.getCategoryStats = wrapAsync(async (req, res) => {
+  // Use MongoDB aggregation to get the counts per category
+  const stats = await Crop.aggregate([
+    {
+      $group: {
+        _id: "$category",
+        count: { $sum: 1 },
+      },
+    },
+  ]);
 
-exports.getCategoryStats = async (req, res) => {
-    try {
-        // MongoDB aggregation ka use karke count nikalna
-        const stats = await Crop.aggregate([
-            {
-                $group: {
-                    _id: "$category",
-                    count: { $sum: 1 }
-                }
-            }
-        ]);
+  // Convert the array into an object (e.g., { Grains: 12, Vegetables: 45 })
+  const formattedStats = {};
+  stats.forEach((item) => {
+    formattedStats[item._id] = item.count;
+  });
 
-        // Array ko object mein convert karna { Grains: 12, Vegetables: 45 }
-        const formattedStats = {};
-        stats.forEach(item => {
-            formattedStats[item._id] = item.count;
-        });
-
-        res.status(200).json({ success: true, stats: formattedStats });
-    } catch (error) {
-        res.status(500).json({ success: false, message: "Stats fetch nahi ho paye" });
-    }
-};
+  res.status(200).json({
+    success: true,
+    stats: formattedStats,
+  });
+});

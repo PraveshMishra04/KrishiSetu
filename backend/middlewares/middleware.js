@@ -1,75 +1,38 @@
-// Check karna ki user login hai ya nahi
+const ExpressError = require("../utils/ExpressError");
+
+// Check if user is logged in
 module.exports.isLoggedIn = (req, res, next) => {
   if (!req.isAuthenticated()) {
-    return res
-      .status(401)
-      .json({ success: false, message: "Bhai, pehle login toh kar lo!" });
+    throw new ExpressError("Please login first to continue!", 401);
   }
   next();
 };
 
-// Check karna ki user 'Farmer' hi hai (Buyer fasal nahi bech sakta)
+// Check if user is 'Farmer' (Buyers cannot sell crops)
 module.exports.isFarmer = (req, res, next) => {
   if (req.user.role !== "Farmer") {
-    return res
-      .status(403)
-      .json({
-        success: false,
-        message: "Sirf Kisan hi fasal list kar sakte hain.",
-      });
+    throw new ExpressError("Only Farmers can list crops.", 403);
   }
   next();
 };
 
-// Check karna ki user 'Admin' hi hai
+// Check if user is 'Admin'
 module.exports.isAdmin = (req, res, next) => {
-  // Agar user ka role Admin nahi hai, toh bahar nikal do
-  if (req.user.role !== "Admin") {
-    return res.status(403).json({
-      success: false,
-      message: "Access Denied! Sirf Admin isko access kar sakta hai.",
-    });
+  // 🔥 FIX: Check the boolean property 'isAdmin' instead of the string 'role'
+  // Agar user ke paas dono mein se kuch bhi nahi hai, tabhi block karo
+  if (!req.user.isAdmin && req.user.role !== "Admin") {
+    throw new ExpressError("Access Denied! Only Admin can access this.", 403);
   }
   next();
 };
 
-// middlewares/auth.js
-
 exports.isAuthenticatedUser = (req, res, next) => {
-    // Passport.js automatically attaches isAuthenticated() to the request object
-    if (req.isAuthenticated()) {
-        // User is logged in, move to the next function
-        return next();
-    }
-    
-    // If not logged in
-    return res.status(401).json({ 
-        success: false, 
-        message: "Please login to access this resource." 
-    });
-};
+  // Passport.js automatically attaches isAuthenticated() to the request object
+  if (req.isAuthenticated()) {
+    // User is logged in, move to the next function
+    return next();
+  }
 
-// middlewares/auth.js
-
-// 1. Check if user is logged in
-exports.isAuthenticatedUser = (req, res, next) => {
-    if (req.isAuthenticated()) {
-        return next();
-    }
-    return res.status(401).json({ 
-        success: false, 
-        message: "Please login to access this resource." 
-    });
-};
-
-// 2. Check if logged in user is an Admin
-exports.isAdmin = (req, res, next) => {
-    // req.user automatically Passport se aata hai agar user logged in ho
-    if (req.user && req.user.isAdmin === true) {
-        return next();
-    }
-    return res.status(403).json({ 
-        success: false, 
-        message: "Access Denied! You are not authorized to view this page." 
-    });
+  // If not logged in
+  throw new ExpressError("Please login to access this resource.", 401);
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom"; 
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   PackageOpen,
@@ -8,15 +8,21 @@ import {
   User,
   MapPin,
   Phone,
-  ArrowLeft, 
-  Search,    
+  ArrowLeft,
+  Search,
 } from "lucide-react";
+import Alert from '../components/Alert'; // 🔥 Apna custom dismissible alert
 
 function FarmerOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState(""); 
+  const [searchTerm, setSearchTerm] = useState("");
+
+  // 🔥 Custom Alert State
+  const [alertInfo, setAlertInfo] = useState({ show: false, message: "", type: "" });
+
   const navigate = useNavigate();
+  const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
   const statusOptions = [
     { id: "Pending", label: "🕒 Pending", color: "border-yellow-300 bg-yellow-50 text-yellow-800" },
@@ -29,7 +35,7 @@ function FarmerOrders() {
 
   const fetchOrders = async () => {
     try {
-      const response = await axios.get("http://localhost:5000/api/orders/farmer-orders", {
+      const response = await axios.get(`${API_URL}/api/orders/farmer-orders`, {
         withCredentials: true,
       });
       setOrders(response.data.orders);
@@ -47,14 +53,31 @@ function FarmerOrders() {
   const handleStatusChange = async (orderId, newStatus) => {
     try {
       await axios.put(
-        `http://localhost:5000/api/orders/update-status/${orderId}`, 
+        `${API_URL}/api/orders/update-status/${orderId}`,
         { status: newStatus },
         { withCredentials: true },
       );
-      alert(`✅ Order status updated to ${newStatus}`);
-      fetchOrders();
+
+      // 🔥 Show Success Custom Alert
+      setAlertInfo({ show: true, message: `Status successfully updated to ${newStatus}!`, type: "success" });
+
+      // 🔥 Optimistic UI Update: Backend call kiye bina UI ko turant update karo
+      setOrders(prevOrders =>
+        prevOrders.map(order =>
+          order._id === orderId ? { ...order, orderStatus: newStatus } : order
+        )
+      );
+
+      // Alert ko 3 second baad auto-hide kar do
+      setTimeout(() => setAlertInfo({ show: false, message: "", type: "" }), 3000);
+
     } catch (error) {
-      alert(error.response?.data?.message || "Status update fail ho gaya.");
+      setAlertInfo({
+        show: true,
+        message: error.response?.data?.message || "Status update fail ho gaya. Kripya dobara try karein.",
+        type: "error"
+      });
+      setTimeout(() => setAlertInfo({ show: false, message: "", type: "" }), 3000);
     }
   };
 
@@ -69,18 +92,28 @@ function FarmerOrders() {
 
   if (loading) return (
     <div className="flex justify-center items-center min-h-[60vh]">
-      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-600"></div>
+      <div className="animate-spin rounded-full h-12 w-12 border-t-4 border-b-4 border-green-600"></div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8 font-sans relative">
+
+      {/* 🔥 Apna Dismissible Alert Render */}
+      {alertInfo.show && (
+        <Alert
+          type={alertInfo.type}
+          message={alertInfo.message}
+          onClose={() => setAlertInfo({ show: false, message: "", type: "" })}
+        />
+      )}
+
       <div className="max-w-5xl mx-auto space-y-8">
-        
+
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-gray-200 pb-8">
           <div className="flex items-center gap-4">
-            <button 
+            <button
               onClick={() => navigate('/dashboard')}
               className="p-2 bg-white rounded-xl shadow-sm hover:bg-gray-50 transition border border-gray-100"
             >
@@ -94,8 +127,8 @@ function FarmerOrders() {
 
           <div className="relative w-full md:w-80 group">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-green-600 transition-colors" size={18} />
-            <input 
-              type="text" 
+            <input
+              type="text"
               placeholder="Search buyer, crop or status..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -107,7 +140,7 @@ function FarmerOrders() {
         {filteredOrders.length === 0 ? (
           <div className="text-center bg-white rounded-[2.5rem] p-16 border border-gray-100 shadow-sm">
             <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
-               <PackageOpen className="text-gray-300" size={40} />
+              <PackageOpen className="text-gray-300" size={40} />
             </div>
             <h2 className="text-2xl font-bold text-gray-700 mb-2">
               {searchTerm ? "Koi milta-julta order nahi mila." : "No orders yet."}
@@ -124,23 +157,22 @@ function FarmerOrders() {
 
               return (
                 <div key={order._id} className="bg-white rounded-[2rem] p-6 md:p-8 shadow-sm border border-gray-100 flex flex-col md:flex-row gap-8 justify-between hover:shadow-md transition-shadow">
-                  
+
                   {/* Product & Buyer Info */}
                   <div className="flex-1 space-y-6">
                     <div className="flex items-start justify-between">
                       <div>
                         <h3 className="text-2xl font-black text-gray-900 leading-tight">
-                          {order.crop?.title}
+                          {order.crop?.title || 'Unknown Crop'}
                         </h3>
                         <p className="text-gray-500 font-bold mt-1 uppercase text-xs tracking-widest">
-                          Qty: <span className="text-green-600">{order.quantityOrdered} {order.crop?.unit}</span>
+                          Qty: <span className="text-green-600">{order.quantityOrdered} {order.crop?.unit || 'unit'}</span>
                         </p>
                       </div>
                       <div className="text-right">
                         <p className="text-2xl font-black text-gray-900">
                           ₹{order.totalAmount}
                         </p>
-                        {/* 🔥 NAYA PAYMENT BADGE */}
                         <p className={`text-[10px] font-black mt-1 uppercase tracking-widest ${order.paymentMethod === 'Online' ? 'text-green-600' : 'text-orange-500'}`}>
                           {order.paymentMethod === 'Online' ? '✅ Paid Online' : '💵 Cash on Delivery'}
                         </p>
@@ -151,10 +183,10 @@ function FarmerOrders() {
                       <div className="space-y-3">
                         <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Buyer Contact</p>
                         <p className="flex items-center gap-2 text-sm text-gray-800 font-bold">
-                          <User size={16} className="text-green-600" /> {order.buyer?.name}
+                          <User size={16} className="text-green-600" /> {order.buyer?.name || 'Unknown Buyer'}
                         </p>
                         <p className="flex items-center gap-2 text-sm text-gray-600 font-medium">
-                          <Phone size={16} className="text-blue-500" /> {order.buyer?.phone}
+                          <Phone size={16} className="text-blue-500" /> {order.buyer?.phone || 'N/A'}
                         </p>
                       </div>
                       <div className="space-y-3 border-t sm:border-t-0 sm:border-l border-gray-200 pt-4 sm:pt-0 sm:pl-4">
@@ -179,7 +211,7 @@ function FarmerOrders() {
                       <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest text-center md:text-left">
                         Update Status
                       </label>
-                      
+
                       <select
                         value={order.orderStatus || "Pending"}
                         onChange={(e) => handleStatusChange(order._id, e.target.value)}

@@ -2,16 +2,17 @@ const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
 
-// Register Route
-router.post('/register', authController.registerUser);
+// === AUTHENTICATION ROUTES ===
+// Route to register a new user
+router.route('/register')
+    .post(authController.registerUser);
 
-// Login Route
-router.post('/login', authController.loginUser);
+// Route to log in a user
+router.route('/login')
+    .post(authController.loginUser);
 
-// Logout Route
-router.post('/logout', authController.logoutUser);
-
-// Forgot Password Route
-router.post('/forgot-password', authController.forgotPassword);
+// Route to log out a user
+router.route('/logout')
+    .post(authController.logoutUser);
 
 module.exports = router;

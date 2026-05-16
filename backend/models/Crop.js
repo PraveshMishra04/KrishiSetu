@@ -4,27 +4,27 @@ const cropSchema = new mongoose.Schema({
     farmer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     title: { type: String, required: true },
     description: String,
-    
+
     // Category field for better filtering
-    category: { 
-        type: String, 
-        enum: ['Grains', 'Vegetables', 'Fruits', 'Dairy', 'Pulses', 'Others'], 
-        required: true 
+    category: {
+        type: String,
+        enum: ['Grains', 'Vegetables', 'Fruits', 'Dairy', 'Pulses', 'Others'],
+        required: true
     },
 
     price: { type: Number, required: true },
-    
-    // Unit field (e.g., Doodh ke liye Litre, Anaaj ke liye kg/Quintal)
-    unit: { 
-        type: String, 
-        enum: ['kg', 'Quintal', 'Litre', 'Dozen', 'Piece'], 
-        default: 'kg' 
+
+    // Unit field (e.g., Litre for dairy, kg/Quintal for grains)
+    unit: {
+        type: String,
+        enum: ['kg', 'Quintal', 'Litre', 'Dozen', 'Piece'],
+        default: 'kg'
     },
-    
-    stockAvailable: { type: Number, required: true }, 
+
+    stockAvailable: { type: Number, required: true },
     images: [{ type: String }],
 
-    // 🔥 JADU YAHAN HAI: Ye fields tumhare code mein missing the!
+    // 🔥 IMPORTANT: Review system fields (previously missing)
     reviews: [
         {
             buyer: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

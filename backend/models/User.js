@@ -5,18 +5,16 @@ const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
     role: { type: String, enum: ["Farmer", "Buyer"], required: true },
-    preferredLanguage: { type: String, default: "hi" },
-    phone: { type: String, required: true, unique: true }, // ✅ Phone unique
-    email: { type: String, required: true, unique: true }, // ✅ Email unique
+    preferredLanguage: { type: String, default: "en" },
+    phone: { type: String, required: true, unique: true }, // Ensure phone numbers are unique
+    email: { type: String, required: true, unique: true }, // Ensure emails are unique
     address: String,
     isAdmin: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
 
-userSchema.index({ location: "2dsphere" });
-
-// Passport ko internal setup ke liye email use karne bol rahe hain
+// Configure Passport-Local Mongoose to use 'email' as the primary login field
 userSchema.plugin(passportLocalMongoose, { usernameField: "email" });
 
 module.exports = mongoose.model("User", userSchema);
